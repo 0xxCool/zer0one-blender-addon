@@ -39,7 +39,7 @@ from bpy.types import AddonPreferences, Operator, Panel
 bl_info = {
     "name": "ZER0ONE Lab — Send to Cinema Render",
     "author": "ZER0ONE Lab",
-    "version": (0, 1, 0),
+    "version": (0, 2, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar > ZER0ONE Lab",
     "description": "Send Blender scenes to ZER0ONE Lab Cloud GPUs for rendering.",
@@ -70,6 +70,27 @@ def _post_json(base_url: str, path: str, api_key: str, payload: dict) -> dict:
         except Exception:
             err = str(e)
         raise RuntimeError(f"HTTP {e.code}: {err}") from e
+
+
+def _put_file(url: str, path: str) -> None:
+    """PUT a local file to a presigned R2 URL (single-shot, ≤ 5 GB).
+    Streams from disk so we don't load the whole .blend into RAM.
+    Raises RuntimeError on non-2xx."""
+    size = os.path.getsize(path)
+    # urllib.request.urlopen needs a file-like with `read`, and it will
+    # read the full stream.  For a synchronous PUT this is fine.
+    with open(path, "rb") as fh:
+        req = urllib.request.Request(url, data=fh, method="PUT")
+        req.add_header("Content-Type", "application/octet-stream")
+        req.add_header("Content-Length", str(size))
+        try:
+            with urllib.request.urlopen(req, timeout=1800) as resp:
+                if resp.status >= 300:
+                    raise RuntimeError(f"R2 PUT returned {resp.status}")
+        except urllib.error.HTTPError as e:
+            raise RuntimeError(
+                f"R2 PUT {e.code}: {e.read().decode()[:200]}",
+            ) from e
 
 
 # ── Preferences ───────────────────────────────────────────────────────
@@ -148,21 +169,48 @@ class Zer0OneOpsSubmitRender(Operator):  # type: ignore[misc]
             "maxBudgetCents": 500,
         }
 
+        blend_path = bpy.data.filepath  # captured on main thread for worker
+        filename = os.path.basename(blend_path)
+
         def worker() -> None:
             try:
+                # 1. Draft job
                 res = _post_json(prefs.base_url, "/api/render/jobs", prefs.api_key, payload)
                 job_id = res.get("job", {}).get("id", "?")
                 est = res.get("estimate", {})
                 cents = est.get("estimatedCents", 0)
+
+                # 2. Presigned R2 PUT URL
+                pres = _post_json(
+                    prefs.base_url,
+                    f"/api/render/jobs/{job_id}/presign-upload",
+                    prefs.api_key,
+                    {"filename": filename},
+                )
+                upload_url = pres.get("uploadUrl")
+                if not upload_url:
+                    raise RuntimeError("no uploadUrl in presign response")
+
+                # 3. Stream the packed .blend directly to R2
+                _put_file(upload_url, blend_path)
+
+                # 4. Flip to queued — the picker takes it from here
+                _post_json(
+                    prefs.base_url,
+                    f"/api/render/jobs/{job_id}/submit",
+                    prefs.api_key,
+                    {},
+                )
+
                 self.report(  # type: ignore[misc]
                     {"INFO"},
-                    f"✓ draft job {job_id} — ~${cents / 100:.2f}. Complete the upload on {prefs.base_url}/de/renders/new",
+                    f"✓ job {job_id} queued — ~${cents / 100:.2f}. Watch at {prefs.base_url}/de/renders/{job_id}",
                 )
             except Exception as e:  # noqa: BLE001
                 self.report({"ERROR"}, f"submit failed: {e}")  # type: ignore[misc]
 
         threading.Thread(target=worker, daemon=True).start()
-        self.report({"INFO"}, "submitting render job…")
+        self.report({"INFO"}, "uploading + submitting render job…")
         return {"FINISHED"}
 
 
@@ -263,9 +311,7 @@ def unregister() -> None:
         bpy.utils.unregister_class(c)
 
 
-# Silence unused imports in strict linters — os / tempfile / prefs are
-# used by the 0.2 upload flow.
-_ = os
+# tempfile still unused; keep import for future features.
 _ = tempfile
 
 

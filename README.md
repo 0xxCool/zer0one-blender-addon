@@ -18,7 +18,7 @@ buttons:
 
 | Action | What it does |
 |---|---|
-| Render this scene → Cinema Render | Packs external data, submits a render job (Beta MVP: draft job, complete upload on the web dashboard) |
+| Render this scene → Cinema Render | Packs external data, uploads the .blend directly to R2, and submits the render job — full end-to-end from Blender (v0.2+) |
 | Open Workstation | Spawns or opens your Cloud Workstation (VS Code + Blender preinstalled) in your browser |
 | Send to running Workstation | Pushes the current `.blend` into your workstation's `/workspace/` (arrives in 0.2) |
 
