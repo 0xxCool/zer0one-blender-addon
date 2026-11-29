@@ -1,62 +1,51 @@
+# ZER0ONE Lab Blender Add-on: render your scene on cloud GPUs from Blender
 
-# ZER0ONE Blender Add-on — Send Blender Renders to the Cloud, One Click
-
-**"File → Send to ZER0ONE Lab" for Blender 4.2+.** Push your current `.blend` to a GPU cloud, pay per rendered frame, get results back into Blender's render slots automatically. Runs on the [ZER0ONE Lab Cinema Render](https://zer0onelab.com/) cloud farm.
-
-> Skip the "how do I set up SSH keys" dance. Save file, click one menu item, wait for the notification.
+A sidebar panel for Blender 4.2 and newer that packs the current `.blend`, uploads it and submits a render job to [ZER0ONE Lab](https://zer0onelab.com/), a cloud render service on dedicated GPUs. You pick the GPU, a cost limit and the output format in Blender; you follow the job and download the frames on the job page.
 
 ## Install
 
-1. Download the latest `zer0one-lab-addon.zip` from [Releases](https://github.com/0xxCool/zer0one-blender-addon/releases).
-2. In Blender: `Edit → Preferences → Add-ons → Install…` → pick the zip.
-3. Enable **ZER0ONE Lab Cinema Render** in the list.
-4. In the add-on preferences panel: paste your API key from [app.zer0onelab.com/account/api-keys](https://app.zer0onelab.com/account/).
+1. Download `zer0one_lab_<version>.zip` from [Releases](https://github.com/0xxCool/zer0one-blender-addon/releases). Do not unzip it.
+2. In Blender: `Edit → Preferences → Add-ons → Install from Disk…` and pick the zip.
+3. Enable **ZER0ONE Lab — Cloud Render**.
+4. In the add-on preferences, paste an API key. You create keys in your account at [app.zer0onelab.com](https://app.zer0onelab.com/en/account).
 
 ## Usage
 
-- **File → Send to ZER0ONE Lab → Render Job** — packs the current scene, uploads, queues.
-- **File → Send to ZER0ONE Lab → Open in Workstation** — opens the same scene in our web-based Cloud Workstation (a full VSCode + Blender GUI running on a GPU pod, streamed to your browser).
+Open the 3D Viewport sidebar (`N`) and the **ZER0ONE Lab** tab.
 
-Rendered frames come back into Blender's Render Result slots automatically. Cost per frame is shown in the status bar as it accumulates.
+| Setting | What it does |
+|---|---|
+| GPU | RTX A4000, RTX 4090, RTX A6000 or H100 PCIe |
+| Budget cap ($) | Cost limit sent with the job ($1 to $10,000) |
+| Output | PNG, OpenEXR or JPEG image sequence |
+| OptiX denoise | Denoises Cycles frames on the render node (Cycles only) |
 
-## Why cloud rendering makes sense
+- **Render this scene** saves the file, packs external data (textures etc.) into it, uploads it and queues the job. The frame range, resolution and samples come from your scene. When the job is queued, the add-on shows the estimated cost and opens the job page in your browser.
+- **Open Workstation** starts your Cloud Workstation, a browser-based environment with Blender on a cloud GPU, or opens the dashboard if one is already running.
 
-The A4000 tier renders a 240-frame 1080p Cycles turntable in about 3 min for US$0.014. That's less than a coffee for a full turntable that would take 25 minutes on a MacBook Pro M3 without a fan reboot.
+Finished frames are downloaded from the job page; the add-on does not load them back into Blender.
 
-Read the full cost breakdown: [The cheapest GPU for Blender renders isn't the fastest — A4000 in a cost-per-frame benchmark](https://zer0one.codes/en/insights/rtx-a4000-cost-optimal-blender-cloud).
+Limits: Cycles and Eevee only (no Workbench). The frame range must start at frame 1 or later.
 
-## Features
+## Cost example
 
-- Native Blender 4.2 + 4.3 support (tested on Cycles and Eevee-Next)
-- Automatic texture-pack packing — sends the whole texture prefix, resolves relative paths
-- OptiX AI-Denoise toggle
-- HDRI library browser (128 PolyHaven CC0 HDRIs, mountable read-only in the job)
-- Multi-GPU frame-split (Pro-tier accounts, up to 4× parallel)
-- Budget cap: job self-denies if the estimate exceeds the cap
-- EU-jurisdiction storage (R2 EU-Central)
+240 frames of a 1080p car turntable in Cycles (OptiX, 128 samples) rendered on an RTX A4000 in 3 min 18 s. Prices per GPU tier are on [zer0onelab.com](https://zer0onelab.com/en#pricing). Benchmark write-up: [The cheapest GPU for Blender renders isn't the fastest](https://zer0one.codes/en/insights/rtx-a4000-cost-optimal-blender-cloud).
 
 ## Requirements
 
-- Blender ≥ 4.2
-- ZER0ONE account with API key (get one at [zer0onelab.com](https://zer0onelab.com/))
+- Blender 4.2 or newer (render jobs currently run on Blender 4.2.3)
+- A ZER0ONE Lab account and an API key
 
 ## Related tooling
 
-- **Command-line?** Use [zer0one-cli](https://github.com/0xxCool/zer0one-cli) — same backend, no add-on install needed.
-- **CI/CD pipeline?** The CLI's `--json-output` flag returns machine-readable status.
-
-## Documentation
-
-- [Cinema Render Landing](https://zer0onelab.com/)
-- [CLI Repo](https://github.com/0xxCool/zer0one-cli)
-- [ZER0ONE Studio (Engineering)](https://zer0one.codes/)
-- [Add-on preferences reference](https://zer0onelab.com/de/workflows)
+- [zer0one-cli](https://github.com/0xxCool/zer0one-cli): the same service from the command line.
 
 ## About
 
-Built by [Michael Jajagin](https://www.linkedin.com/in/zer0one) at [ZER0ONE](https://zer0one.codes/) — a senior engineering studio and cloud render farm based in Bogojevo, Serbia. MIT-licensed. Bugs: [open an issue](https://github.com/0xxCool/zer0one-blender-addon/issues).
+Built by [Michael Jajagin](https://www.linkedin.com/in/zer0one) at [ZER0ONE](https://zer0one.codes/), a senior software engineering studio in Odžaci, Serbia. Released under the [MIT License](LICENSE). Bugs and requests: [open an issue](https://github.com/0xxCool/zer0one-blender-addon/issues).
 
-## License
+## Changelog
 
-MIT
-
+- **0.3.0:** GPU, cost limit, output format and OptiX denoise selectable in the panel. Fixed: status and error messages were lost because they were reported from a background thread; a running workstation was reported as an error; frame ranges starting at 0 failed with an unclear server error. Removed the "Send to running Workstation" placeholder.
+- **0.2.0:** Upload from Blender and job submission.
+- **0.1.0:** First release.
