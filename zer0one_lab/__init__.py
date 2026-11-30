@@ -42,7 +42,7 @@ from bpy.types import AddonPreferences, Operator, Panel, PropertyGroup
 bl_info = {
     "name": "ZER0ONE Lab — Cloud Render",
     "author": "ZER0ONE",
-    "version": (0, 3, 1),
+    "version": (0, 4, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar > ZER0ONE Lab",
     "description": "Send the current scene to ZER0ONE Lab cloud GPUs for rendering.",
@@ -174,6 +174,9 @@ _FRIENDLY = {
     "insufficient_credits": "Not enough credit on your account. Top up on app.zer0onelab.com → Billing.",
     "estimate_exceeds_budget": "The cost estimate is above your budget cap. Raise the cap or reduce frames, resolution or samples.",
     "orchestrator_unreachable": "The render service is temporarily unreachable. Try again shortly.",
+    "pro_required_for_multi_gpu": "Rendering on 2 or 4 GPUs needs ZER0ONE Lab Pro.",
+    "pro_required_for_eea_only": "\"EEA data centres only\" needs ZER0ONE Lab Pro.",
+    "frame_range_too_small_for_parallel_gpus": "The frame range is shorter than the number of GPUs.",
 }
 
 
@@ -221,6 +224,13 @@ OUTPUT_ITEMS = [
     ("png", "PNG", "PNG image sequence"),
     ("exr", "OpenEXR", "OpenEXR image sequence"),
     ("jpg", "JPEG", "JPEG image sequence"),
+    ("mp4_h264", "MP4 (H.264)", "PNG frames plus an H.264 video at the scene's frame rate"),
+]
+
+PARALLEL_ITEMS = [
+    ("1", "1 GPU", "Render on one node"),
+    ("2", "2 GPUs (Pro)", "Split the frame range across 2 nodes — ZER0ONE Lab Pro"),
+    ("4", "4 GPUs (Pro)", "Split the frame range across 4 nodes — ZER0ONE Lab Pro"),
 ]
 
 
@@ -240,6 +250,13 @@ class Zer0OneSceneSettings(PropertyGroup):  # type: ignore[misc]
         default=False,
     )
     output_format: EnumProperty(name="Output", items=OUTPUT_ITEMS, default="png")  # type: ignore[valid-type]
+    parallel_gpus: EnumProperty(name="GPUs", items=PARALLEL_ITEMS, default="1")  # type: ignore[valid-type]
+    eea_only: BoolProperty(  # type: ignore[valid-type]
+        name="EEA data centres only",
+        description="Render only in data centres in the European Economic Area (ZER0ONE Lab Pro). "
+        "Without it, EEA data centres are tried first anyway",
+        default=False,
+    )
 
 
 def _prefs(context) -> Zer0OneAddonPreferences:
@@ -308,7 +325,8 @@ class Zer0OneOpsSubmitRender(Operator):  # type: ignore[misc]
             "outputFormat": settings.output_format,
             "maxBudgetCents": int(round(settings.max_budget * 100)),
             "useOptixDenoise": bool(settings.optix_denoise and engine == "cycles"),
-            "parallelGpus": 1,
+            "parallelGpus": int(settings.parallel_gpus),
+            "eeaOnly": bool(settings.eea_only),
         }
 
         def worker() -> None:
@@ -363,11 +381,12 @@ class Zer0OneOpsOpenWorkstation(Operator):  # type: ignore[misc]
         base_url = prefs.base_url.rstrip("/")
         api_key = prefs.api_key
         gpu_tier = context.scene.zer0one_lab.gpu_tier
+        eea_only = bool(context.scene.zer0one_lab.eea_only)
         dashboard = f"{base_url}/en/workstation"
 
         def worker() -> None:
             try:
-                _post_json(base_url, "/api/workstation/spawn", api_key, {"gpuTier": gpu_tier})
+                _post_json(base_url, "/api/workstation/spawn", api_key, {"gpuTier": gpu_tier, "eeaOnly": eea_only})
                 _post_message("INFO", "Workstation is starting. Opening the dashboard.", dashboard)
             except ApiError as e:
                 if e.status == 409 and "workstation_already_active" in e.code:
@@ -411,6 +430,8 @@ class Zer0OneLabPanel(Panel):  # type: ignore[misc]
         row = col.row()
         row.enabled = context.scene.render.engine == "CYCLES"
         row.prop(settings, "optix_denoise")
+        col.prop(settings, "parallel_gpus")
+        col.prop(settings, "eea_only")
 
         col = layout.column(align=True)
         col.scale_y = 1.35
