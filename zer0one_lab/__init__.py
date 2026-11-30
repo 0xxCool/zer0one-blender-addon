@@ -42,7 +42,7 @@ from bpy.types import AddonPreferences, Operator, Panel, PropertyGroup
 bl_info = {
     "name": "ZER0ONE Lab — Cloud Render",
     "author": "ZER0ONE",
-    "version": (0, 3, 0),
+    "version": (0, 3, 1),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar > ZER0ONE Lab",
     "description": "Send the current scene to ZER0ONE Lab cloud GPUs for rendering.",
@@ -171,6 +171,8 @@ _FRIENDLY = {
     "scope_render_required": "This API key has no render permission.",
     "scope_workstation_required": "This API key has no workstation permission.",
     "invalid_max_budget": "Budget cap must be between $1 and $10,000.",
+    "insufficient_credits": "Not enough credit on your account. Top up on app.zer0onelab.com → Billing.",
+    "estimate_exceeds_budget": "The cost estimate is above your budget cap. Raise the cap or reduce frames, resolution or samples.",
     "orchestrator_unreachable": "The render service is temporarily unreachable. Try again shortly.",
 }
 
@@ -226,7 +228,7 @@ class Zer0OneSceneSettings(PropertyGroup):  # type: ignore[misc]
     gpu_tier: EnumProperty(name="GPU", items=GPU_ITEMS, default="a4000")  # type: ignore[valid-type]
     max_budget: FloatProperty(  # type: ignore[valid-type]
         name="Budget cap ($)",
-        description="Cost limit sent with the job (maxBudgetCents)",
+        description="A job whose estimate is above this is rejected; a job never costs more than this",
         default=5.0,
         min=1.0,
         max=10000.0,

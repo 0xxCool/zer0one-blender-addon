@@ -16,14 +16,14 @@ Open the 3D Viewport sidebar (`N`) and the **ZER0ONE Lab** tab.
 | Setting | What it does |
 |---|---|
 | GPU | RTX A4000, RTX 4090, RTX A6000 or H100 PCIe |
-| Budget cap ($) | Cost limit sent with the job ($1 to $10,000) |
+| Budget cap ($) | A job whose estimate is above this is rejected, and a job never costs more than this ($1 to $10,000) |
 | Output | PNG, OpenEXR or JPEG image sequence |
 | OptiX denoise | Denoises Cycles frames on the render node (Cycles only) |
 
 - **Render this scene** saves the file, packs external data (textures etc.) into it, uploads it and queues the job. The frame range, resolution and samples come from your scene. When the job is queued, the add-on shows the estimated cost and opens the job page in your browser.
 - **Open Workstation** starts your Cloud Workstation, a browser-based environment with Blender on a cloud GPU, or opens the dashboard if one is already running.
 
-Finished frames are downloaded from the job page; the add-on does not load them back into Blender.
+Jobs need enough credit on your account; you are charged per second of GPU time after the job finishes, and failed jobs are free. Finished frames are downloaded from the job page (or with `zer0one download <jobId>`); the add-on does not load them back into Blender.
 
 Limits: Cycles and Eevee only (no Workbench). The frame range must start at frame 1 or later.
 
@@ -46,6 +46,7 @@ Built by [Michael Jajagin](https://www.linkedin.com/in/zer0one) at [ZER0ONE](htt
 
 ## Changelog
 
+- **0.3.1:** Clear messages when credit is missing or the estimate is above the budget cap.
 - **0.3.0:** GPU, cost limit, output format and OptiX denoise selectable in the panel. Fixed: status and error messages were lost because they were reported from a background thread; a running workstation was reported as an error; frame ranges starting at 0 failed with an unclear server error. Removed the "Send to running Workstation" placeholder.
 - **0.2.0:** Upload from Blender and job submission.
 - **0.1.0:** First release.
